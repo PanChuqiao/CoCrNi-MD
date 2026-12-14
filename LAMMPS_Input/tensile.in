@@ -1,0 +1,68 @@
+units           metal
+boundary        p p p
+atom_style      atomic
+
+neighbor        2.0 bin
+neigh_modify    delay 0 every 1 check yes
+timestep        0.002
+
+# ==============================
+read_restart Ni24-FG.restart      
+
+# ==============================
+# 原子质量
+# ==============================
+mass    1 58.7  # Ni
+mass    2 59.0  # Co
+mass    3 52.0  # Cr
+
+pair_style      eam/fs
+pair_coeff      * * Ni-Co-Cr_v1.eam.fs Ni Co Cr
+
+reset_timestep 0
+
+# 拉伸 + 应力应变输出
+# ==========================
+variable        L0 equal ly
+
+fix 2 all deform 1 y erate 1e-3 units box
+fix 3 all nvt temp 300 300 0.1
+
+
+variable        strain equal (ly - ${L0})/${L0}
+variable        stress_y equal -pyy/10000  # Y方向应力
+compute         pe_total all pe                      # 计算系统总势能
+compute         ke_total all ke                      # 计算系统总动能
+variable        pe equal c_pe_total                  # 将总势能赋值给变量pe
+variable        etotal equal c_pe_total + c_ke_total # 将总能量(势能+动能)赋值给变量etotal
+compute         1 all msd com yes
+variable        msdx equal c_1[1]
+variable        msdy equal c_1[2]
+variable        msdz equal c_1[3]
+variable        msd equal c_1[4]
+variable        istep equal step
+
+thermo          1000
+thermo_style    custom step temp v_strain v_stress_y pe etotal press
+
+
+
+# ----v_strain 和 v_stress----
+fix             4 all print 1000 "${strain} ${stress_y} ${pe} ${etotal}" file stress-strain.dat screen no
+fix             5 all print 100 "${istep} ${msdx} ${msdy} ${msdz} ${msd}" file msd.dat screen no
+# =========  von Mises 应力计算 =========
+compute         stress_atom all stress/atom NULL pair
+variable        vonMises atom sqrt( (c_stress_atom[1]^2 + c_stress_atom[2]^2 + c_stress_atom[3]^2 - c_stress_atom[1]*c_stress_atom[2] - c_stress_atom[1]*c_stress_atom[3] - c_stress_atom[2]*c_stress_atom[3] + 3*(c_stress_atom[4]^2 + c_stress_atom[5]^2 + c_stress_atom[6]^2) ) / 2 )
+
+compute         pe_atom all pe/atom
+
+# ==========================
+dump            1 all custom 1000 dump.lammpstrj id type x y z c_stress_atom[1] c_stress_atom[2] c_stress_atom[3] & 
+                c_stress_atom[4] c_stress_atom[5] c_stress_atom[6] &
+                v_vonMises c_pe_atom
+dump_modify     1 sort id
+
+# ==========================
+
+
+run             300000

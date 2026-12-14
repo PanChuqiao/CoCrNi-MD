@@ -1,0 +1,58 @@
+units         metal
+
+boundary      p p p
+
+atom_style    atomic
+
+neighbor        2.0 bin
+
+neigh_modify    delay 0 every 1 check yes
+
+timestep      0.001
+
+
+#构建模型
+
+read_data       data.UFG.lmp
+
+set type 1 type/ratio 2 0.667 12345
+
+set type 2 type/ratio 3 0.5 12345
+
+#设置原子质量
+
+mass    1 58.7 #Ni
+
+mass    2 59 #Co
+
+mass    3 52 #Cr
+
+#设置势函数
+
+#设置势函数
+pair_style eam/fs
+pair_coeff * * Ni-Co-Cr_v1.eam.fs Ni Co Cr
+
+#能量最小化
+
+min_style       cg
+
+minimize        1e-12 1e-12 10000 100000
+
+#nvt弛豫
+
+velocity        all create 300 1997 mom yes rot yes
+
+fix             1 all nvt temp 300 300 0.1
+
+
+thermo 200 
+dump 1 all atom 250 relax.lammpstrj
+run             30000
+unfix           1
+fix             2 all npt temp 300 300 0.1 iso 0 0 1.0
+run             20000
+unfix           2
+
+#输出  
+write_restart    Ni33-FG.restart 
