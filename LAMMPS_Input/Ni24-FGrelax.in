@@ -41,14 +41,14 @@ minimize        1e-12 1e-12 10000 100000
 
 #nvt弛豫
 
-velocity        all create 300 1997 mom yes rot yes
+fix             1 all nvt temp 300 300 0.1
 
-fix             2 all npt temp 300 300 0.1 aniso 0 0 1.0
 thermo 200 
-thermo_style    custom step temp pxx pyy pzz press
 dump 1 all atom 250 relax.lammpstrj
-
-run             50000
+run             30000
+unfix           1
+fix             2 all npt temp 300 300 0.1 iso 0 0 1.0
+run             20000
 unfix           2
 
 #输出  
